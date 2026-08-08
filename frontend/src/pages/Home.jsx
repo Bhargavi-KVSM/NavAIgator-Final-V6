@@ -1,14 +1,19 @@
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import {
-  ArrowRight, Navigation, MapPin, Building2, Layers, Search,
-  BookOpen, FlaskConical, GraduationCap, Users, Briefcase, Presentation, Droplet, Sparkles,
+  ArrowRight, Navigation, MapPin, Building2, Layers, Search, Route, Smartphone,
+  Globe, GraduationCap, Compass, ExternalLink,
+  BookOpen, FlaskConical, Users, Briefcase, Presentation, Droplet, Sparkles,
 } from "lucide-react";
 import { CATEGORIES, BLOCKS } from "@/data/floorsData";
+import block1Img from "@/assets/homeblocks/block1.jpg";
+import block2Img from "@/assets/homeblocks/block2.jpg";
+import block3Img from "@/assets/homeblocks/block3.jpg";
+import block4Img from "@/assets/homeblocks/block4.jpg";
 
 const iconMap = { BookOpen, FlaskConical, GraduationCap, Users, Briefcase, Presentation, Droplet };
 
-// Short "what's here" line shown under each block button on the front page.
+const BLOCK_IMAGES = { b1: block1Img, b2: block2Img, b3: block3Img, b4: block4Img };
 const BLOCK_HINTS = {
   b1: "Main Block · Admin & Depts",
   b2: "Library · Offices · Seminar Halls",
@@ -16,12 +21,94 @@ const BLOCK_HINTS = {
   b4: "Sports & Labs",
 };
 
+const FEATURES = [
+  { icon: Building2, title: "Multi-Block Navigation", desc: "Find your way across every campus block." },
+  { icon: Layers, title: "Multi-Floor Navigation", desc: "Step-by-step guidance up and down each floor." },
+  { icon: Route, title: "Corridor-Based Routing", desc: "Routes follow real corridors — never through rooms." },
+  { icon: Smartphone, title: "PWA / Mobile Access", desc: "Installable and ready on your phone, anywhere." },
+];
+
+const QUICK_LINKS = [
+  { title: "Official Website", desc: "mallareddyecw.com", href: "https://www.mallareddyecw.com/", icon: Globe },
+  { title: "BEES / Examination Portal", desc: "Exam cell login", href: "https://mrecwexamcell.com/Login.aspx", icon: GraduationCap },
+  { title: "Virtual Campus Tour", desc: "360° immersive walkthrough", href: "https://adv.aparna360views.com/F1LuoJFbIA/45246091p&230.46h&90t", icon: Compass },
+];
+
+// Premium indoor-navigation visualization — stacked floors, corridors, a route
+// that climbs via stairs/lift across blocks. Blue/white to match the UI.
+function IndoorNavVisual() {
+  const routeD = "M 75 274 L 340 274 L 340 199 L 90 199 L 90 124 L 250 124";
+  const floors = [
+    { y: 95, label: "2" },
+    { y: 170, label: "1" },
+    { y: 245, label: "G" },
+  ];
+  return (
+    <svg viewBox="0 0 420 340" className="absolute inset-0 w-full h-full">
+      {/* Campus blocks strip */}
+      {[0, 1, 2, 3].map((i) => (
+        <g key={i}>
+          <rect x={150 + i * 32} y={18} width={24} height={24} rx={6}
+            fill={i === 1 ? "#2563EB" : "#EFF6FF"} stroke={i === 1 ? "#2563EB" : "#BFDBFE"} strokeWidth="1.5" />
+          <rect x={155 + i * 32} y={24} width={5} height={5} rx={1} fill={i === 1 ? "#ffffff" : "#93C5FD"} />
+          <rect x={163 + i * 32} y={24} width={5} height={5} rx={1} fill={i === 1 ? "#ffffff" : "#93C5FD"} />
+          <rect x={159 + i * 32} y={33} width={6} height={7} rx={1} fill={i === 1 ? "#ffffff" : "#93C5FD"} />
+        </g>
+      ))}
+      <text x="210" y="60" textAnchor="middle" fontSize="10" fontWeight="700" fill="#64748B" letterSpacing="1.5">CAMPUS BLOCKS</text>
+
+      {/* Floor slabs */}
+      {floors.map((f) => (
+        <g key={f.label}>
+          <rect x="45" y={f.y} width="330" height="58" rx="12" fill="#F8FAFC" stroke="#E2E8F0" strokeWidth="1.5" />
+          <rect x="62" y={f.y + 21} width="296" height="16" rx="8" fill="#EFF6FF" />
+          {[110, 160, 210, 260, 310].map((rx) => (
+            <line key={rx} x1={rx} y1={f.y + 6} x2={rx} y2={f.y + 18} stroke="#E2E8F0" strokeWidth="1.5" />
+          ))}
+          <circle cx="30" cy={f.y + 29} r="12" fill="#DBEAFE" />
+          <text x="30" y={f.y + 33} textAnchor="middle" fontSize="12" fontWeight="800" fill="#1D4ED8">{f.label}</text>
+        </g>
+      ))}
+
+      {/* Route */}
+      <path d={routeD} fill="none" stroke="#93C5FD" strokeWidth="10" strokeLinecap="round" strokeLinejoin="round" opacity="0.5" />
+      <path d={routeD} fill="none" stroke="#3B82F6" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="825">
+        <animate attributeName="stroke-dashoffset" from="825" to="0" dur="6s" repeatCount="indefinite" />
+      </path>
+
+      {/* Vertical transit badges: right = stairs up, left = lift */}
+      <g>
+        <circle cx="340" cy="236" r="11" fill="#ffffff" stroke="#3B82F6" strokeWidth="2" />
+        <text x="340" y="240" textAnchor="middle" fontSize="11" fontWeight="900" fill="#1D4ED8">▲</text>
+      </g>
+      <g>
+        <circle cx="90" cy="161" r="11" fill="#ffffff" stroke="#3B82F6" strokeWidth="2" />
+        <text x="90" y="165" textAnchor="middle" fontSize="10" fontWeight="900" fill="#1D4ED8">L</text>
+      </g>
+
+      {/* Moving dot */}
+      <circle r="5" fill="#1D4ED8">
+        <animateMotion dur="6s" repeatCount="indefinite" path={routeD} />
+      </circle>
+
+      {/* Start & destination */}
+      <circle cx="75" cy="274" r="14" fill="#16A34A" opacity="0.25" className="pulse-ring" />
+      <circle cx="75" cy="274" r="8" fill="#16A34A" stroke="#ffffff" strokeWidth="2.5" />
+      <g>
+        <circle cx="250" cy="124" r="8" fill="#DC2626" stroke="#ffffff" strokeWidth="2.5" />
+        <line x1="250" y1="116" x2="250" y2="100" stroke="#DC2626" strokeWidth="2.5" />
+        <path d="M 250 100 L 266 105 L 250 110 Z" fill="#DC2626" />
+      </g>
+    </svg>
+  );
+}
+
 export default function Home() {
   const nav = useNavigate();
 
   return (
     <div className="min-h-screen bg-[#F8FAFC]">
-      {/* Top nav */}
+      {/* Top nav (unchanged structure) */}
       <header className="sticky top-0 z-30 backdrop-blur-xl bg-white/80 border-b border-slate-200">
         <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -49,7 +136,7 @@ export default function Home() {
         <div className="absolute -top-40 -right-40 w-[600px] h-[600px] rounded-full bg-blue-400/10 blur-3xl pointer-events-none" />
         <div className="absolute -bottom-40 -left-40 w-[500px] h-[500px] rounded-full bg-indigo-400/10 blur-3xl pointer-events-none" />
 
-        <div className="relative max-w-7xl mx-auto px-6 pt-16 pb-20 md:pt-24 md:pb-28 grid md:grid-cols-2 gap-12 items-center">
+        <div className="relative max-w-7xl mx-auto px-6 pt-14 pb-16 md:pt-24 md:pb-24 grid md:grid-cols-2 gap-12 items-center">
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }}>
             <div className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-semibold tracking-wider uppercase text-blue-700 mb-6">
               <Sparkles className="w-3.5 h-3.5" /> MRECW Campus · All Blocks
@@ -60,8 +147,9 @@ export default function Home() {
               — indoors.
             </h2>
             <p className="mt-6 text-base sm:text-lg text-slate-600 leading-relaxed max-w-xl">
-              NavAIgator MRECW helps students, staff and visitors find any classroom, laboratory, office, seminar hall or facility
-              across <b>all blocks of Malla Reddy Engineering College for Women</b> using intelligent multi-block indoor routing.
+              The official indoor wayfinding companion for <b>Malla Reddy Engineering College for Women</b> —
+              guiding students, faculty and visitors to any classroom, laboratory, office, seminar hall or facility
+              across every block and floor.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <button
@@ -73,28 +161,9 @@ export default function Home() {
                 <ArrowRight className="w-4 h-4 transition-transform duration-300 group-hover:translate-x-0.5" />
               </button>
             </div>
-            <div className="mt-6">
-              <div className="text-xs font-semibold tracking-widest uppercase text-slate-500 mb-2">Explore blocks</div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 max-w-xl">
-                {BLOCKS.map((b) => (
-                  <button
-                    key={b.id}
-                    data-testid={`hero-explore-${b.id}`}
-                    onClick={() => nav(`/navigate?block=${b.id}`)}
-                    className="group text-left rounded-2xl bg-white border border-slate-200 hover:border-blue-300 px-3.5 py-3 shadow-sm hover:shadow-md transition-shadow duration-200"
-                  >
-                    <div className="flex items-center gap-2">
-                      <Building2 className="w-4 h-4 text-blue-600 shrink-0" />
-                      <span className="text-sm font-semibold text-slate-900">{b.label}</span>
-                    </div>
-                    <div className="text-[11px] text-slate-500 mt-1 leading-snug">{BLOCK_HINTS[b.id] || "Explore floors"}</div>
-                  </button>
-                ))}
-              </div>
-            </div>
             <div className="mt-10 grid grid-cols-3 gap-6 max-w-md">
               {[
-                { label: "Floors mapped", value: "5" },
+                { label: "Blocks mapped", value: "4" },
                 { label: "Rooms indexed", value: "80+" },
                 { label: "Offline", value: "PWA" },
               ].map((s) => (
@@ -106,7 +175,7 @@ export default function Home() {
             </div>
           </motion.div>
 
-          {/* Hero card mock */}
+          {/* Hero visualization card */}
           <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.6, delay: 0.15 }} className="relative">
             <div className="rounded-3xl bg-white shadow-[0_30px_60px_rgb(37,99,235,0.15)] border border-slate-200 overflow-hidden">
               <div className="p-5 border-b border-slate-100 flex items-center gap-3">
@@ -118,16 +187,7 @@ export default function Home() {
                 <span className="text-xs font-bold text-blue-600 bg-blue-50 rounded-full px-3 py-1">2 min</span>
               </div>
               <div className="relative aspect-[4/3] bg-gradient-to-br from-slate-50 to-blue-50">
-                <svg viewBox="0 0 400 300" className="absolute inset-0 w-full h-full">
-                  <rect x="30" y="30" width="340" height="240" fill="#fff" stroke="#E2E8F0" strokeWidth="2" rx="10" />
-                  <rect x="80" y="80" width="240" height="140" fill="#F1F5F9" stroke="#CBD5E1" strokeDasharray="4 4" rx="6" />
-                  <path d="M 60 250 L 60 100 L 200 100 L 200 60 L 340 60" fill="none" stroke="#3B82F6" strokeWidth="4" strokeLinecap="round" strokeDasharray="600" strokeDashoffset="0">
-                    <animate attributeName="stroke-dashoffset" from="600" to="0" dur="2.5s" repeatCount="indefinite" />
-                  </path>
-                  <circle cx="60" cy="250" r="9" fill="#16A34A" />
-                  <circle cx="60" cy="250" r="14" fill="#16A34A" opacity="0.25" className="pulse-ring" />
-                  <circle cx="340" cy="60" r="9" fill="#DC2626" />
-                </svg>
+                <IndoorNavVisual />
               </div>
               <div className="p-5 grid grid-cols-3 gap-3 text-center">
                 {[
@@ -154,8 +214,86 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Quick access */}
-      <section className="max-w-7xl mx-auto px-6 pb-24">
+      {/* College-oriented introduction */}
+      <section className="max-w-7xl mx-auto px-6 pb-4">
+        <div className="rounded-3xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white p-8 md:p-10 shadow-[0_20px_40px_rgb(37,99,235,0.18)]">
+          <div className="flex items-center gap-2 text-[11px] font-semibold tracking-widest uppercase text-white/80">
+            <GraduationCap className="w-4 h-4" /> Built for the MRECW campus
+          </div>
+          <p className="mt-3 font-display text-xl md:text-2xl font-bold leading-snug max-w-4xl">
+            NavAIgator is designed for Malla Reddy Engineering College for Women — helping students, faculty and
+            visitors quickly find classrooms, laboratories, offices, seminar halls and other facilities across all
+            blocks and floors.
+          </p>
+        </div>
+      </section>
+
+      {/* Block showcase */}
+      <section className="max-w-7xl mx-auto px-6 pt-12 pb-8">
+        <div className="flex items-end justify-between mb-6">
+          <div>
+            <div className="text-xs font-semibold tracking-widest uppercase text-blue-600">Explore blocks</div>
+            <h3 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 mt-1">Choose a block to begin</h3>
+          </div>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-5">
+          {BLOCKS.map((b, i) => (
+            <motion.button
+              key={b.id}
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4, delay: 0.05 * i }}
+              data-testid={`home-block-${b.id}`}
+              onClick={() => nav(`/navigate?block=${b.id}`)}
+              className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm hover:shadow-xl transition-shadow duration-300 text-left"
+            >
+              <div className="relative aspect-[16/10] overflow-hidden">
+                <img src={BLOCK_IMAGES[b.id]} alt={`${b.label} — MRECW`} loading="lazy" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                <div className="absolute inset-0 bg-gradient-to-t from-slate-900/75 via-slate-900/15 to-transparent" />
+                <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-white/90 backdrop-blur px-2.5 py-1 text-[11px] font-bold text-blue-700">
+                  <Building2 className="w-3.5 h-3.5" /> {b.label}
+                </span>
+                <div className="absolute left-3 right-3 bottom-3 flex items-end justify-between gap-2">
+                  <div className="text-white min-w-0">
+                    <div className="font-display font-bold text-base leading-none">{b.label}</div>
+                    <div className="text-[11px] text-white/85 mt-1 truncate">{BLOCK_HINTS[b.id] || "Explore floors"}</div>
+                  </div>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-blue-600 text-white text-xs font-semibold px-3 py-1.5 shrink-0 group-hover:gap-2 transition-all duration-200">
+                    <Navigation className="w-3.5 h-3.5" /> Navigate
+                  </span>
+                </div>
+              </div>
+            </motion.button>
+          ))}
+        </div>
+      </section>
+
+      {/* Feature highlights */}
+      <section className="max-w-7xl mx-auto px-6 py-8">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {FEATURES.map((f, i) => {
+            const Icon = f.icon;
+            return (
+              <motion.div
+                key={f.title}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.4, delay: 0.05 * i }}
+                className="rounded-2xl bg-white border border-slate-200 p-5 shadow-[0_8px_30px_rgb(0,0,0,0.04)]"
+              >
+                <div className="w-11 h-11 rounded-xl bg-blue-50 flex items-center justify-center mb-4">
+                  <Icon className="w-5 h-5 text-blue-600" strokeWidth={2.2} />
+                </div>
+                <div className="font-display font-bold text-slate-900">{f.title}</div>
+                <div className="text-xs text-slate-500 mt-1 leading-relaxed">{f.desc}</div>
+              </motion.div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Quick access (existing categories) */}
+      <section className="max-w-7xl mx-auto px-6 py-8">
         <div className="flex items-end justify-between mb-6">
           <div>
             <div className="text-xs font-semibold tracking-widest uppercase text-blue-600">Quick access</div>
@@ -189,10 +327,48 @@ export default function Home() {
         </div>
       </section>
 
+      {/* MRECW quick links */}
+      <section className="max-w-7xl mx-auto px-6 py-8 pb-16">
+        <div className="flex items-end justify-between mb-6">
+          <div>
+            <div className="text-xs font-semibold tracking-widest uppercase text-blue-600">MRECW resources</div>
+            <h3 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 mt-1">Official quick links</h3>
+          </div>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          {QUICK_LINKS.map((l) => {
+            const Icon = l.icon;
+            return (
+              <a
+                key={l.title}
+                href={l.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-testid={`home-quicklink-${l.title.toLowerCase().replace(/[^a-z]+/g, "-").replace(/(^-|-$)/g, "")}`}
+                className="group rounded-2xl bg-white border border-slate-200 p-5 shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:shadow-[0_20px_40px_rgb(37,99,235,0.12)] hover:-translate-y-1 transition-all duration-300 flex items-center gap-4"
+              >
+                <div className="w-12 h-12 rounded-xl bg-blue-50 flex items-center justify-center shrink-0">
+                  <Icon className="w-5 h-5 text-blue-600" strokeWidth={2.2} />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="font-semibold text-slate-900 flex items-center gap-1.5">{l.title} <ExternalLink className="w-3.5 h-3.5 text-slate-400 group-hover:text-blue-600 transition-colors duration-200" /></div>
+                  <div className="text-xs text-slate-500 mt-0.5 truncate">{l.desc}</div>
+                </div>
+              </a>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Footer */}
       <footer className="border-t border-slate-200 bg-white">
-        <div className="max-w-7xl mx-auto px-6 py-8 flex flex-col md:flex-row items-center justify-between gap-3 text-sm text-slate-500">
-          <div>© {new Date().getFullYear()} NavAIgator MRECW — Demonstration for Malla Reddy Engineering College for Women</div>
-          <div className="flex items-center gap-2"><Sparkles className="w-3.5 h-3.5 text-blue-600" /> Fully offline · Progressive Web App</div>
+        <div className="max-w-7xl mx-auto px-6 py-12 text-center">
+          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-500 flex items-center justify-center shadow-lg shadow-blue-500/20 mx-auto">
+            <Navigation className="w-6 h-6 text-white" strokeWidth={2.5} />
+          </div>
+          <div className="font-display text-lg font-bold text-slate-900 mt-4">NavAIgator MRECW</div>
+          <div className="text-sm text-slate-600 mt-1">Smart Indoor Navigation System</div>
+          <div className="text-xs text-slate-500 mt-1">Designed for Malla Reddy Engineering College for Women</div>
         </div>
       </footer>
     </div>
