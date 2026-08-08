@@ -38,3 +38,19 @@ trivial FastAPI scaffold (unchanged). All app logic is in the frontend.
 ## Backlog / Future (not requested)
 - P2: Auto-scroll current step into view within the list.
 - P2: Optional adjustable playback speed control.
+
+## Iteration 3 — Active-navigation UX refactor + reload fix (2026-06-08)
+- Rebuilt the active-navigation screen as a Google-Maps-style **3-zone** experience:
+  TOP = single current instruction + Repeat/Pause/Restart/Mute (+ "Step X of N");
+  MIDDLE = unobstructed floor plan (no cross-block banner, no panel);
+  BOTTOM = destination + distance•time + current Block•Floor.
+- **Removed the "Your Journey" (RoutePanel)** from active nav entirely (file kept but unused).
+- Added explicit **START NAVIGATION** gate — navigation no longer auto-starts on selection;
+  route is previewed on the map, guidance/voice begin only on press (keyboard dismissed on start).
+- **Progressive guidance** (one step at a time, ~3.6s, voice reads current step) preserved & gated to active mode.
+- **Restart** now confirms ("Restart navigation?"); **Arrival screen** with Navigate Again / Give Feedback.
+- **Feedback**: new backend `POST /api/feedback` (Mongo `db.feedback`) + simple stars+text modal.
+- Category flow toast: "Destination selected. Please select your starting point to continue." + missing-input validation toasts.
+- **Reload bug FIXED**: `public/sw.js` rewritten to network-first + SPA index.html fallback for navigations (cache bumped to `navaigator-v2`). Refreshing /navigate no longer yields blank/404/broken pages.
+- Preserved: floor maps, A* routing, corridor-only routing, staircase/lift logic, blocks, theme, mobile responsiveness (no overflow at 320/375/390/430), PWA.
+- Verified by testing agent (iteration_2.json): frontend 12/12, backend 5/5.
