@@ -132,7 +132,7 @@ export default function Navigator() {
         setCurrentBlock(start.block);
         setCurrentFloor(start.floor);
         setLoading(false);
-        toast.success(`Route ready — ${sBlock.label} → ${dBlock.label}`);
+        toast.success(`Route ready · ${sBlock.label} to ${dBlock.label}`);
         return;
       }
       const p = findPath(graph, start.id, end.id);
@@ -141,7 +141,7 @@ export default function Navigator() {
       setCurrentBlock(start.block);
       setCurrentFloor(start.floor);
       setLoading(false);
-      toast.success(`Route ready — ${splitByFloor(graph, p).length} floor(s)`);
+      toast.success(`Route ready · ${splitByFloor(graph, p).length} floor(s)`);
     }, 650);
     return () => clearTimeout(t);
   }, [start, end, graph]);
@@ -490,7 +490,7 @@ export default function Navigator() {
             >
               <div className="w-12 h-12 rounded-2xl bg-blue-50 flex items-center justify-center mx-auto mb-3"><SkipBack className="w-5 h-5 text-blue-600" /></div>
               <div className="font-display text-lg font-bold text-slate-900">Restart navigation?</div>
-              <div className="text-xs text-slate-500 mt-1">The route stays the same — guidance starts again from the first step.</div>
+              <div className="text-xs text-slate-500 mt-1">The route stays the same. Guidance starts again from the first step.</div>
               <div className="mt-5 grid grid-cols-2 gap-2">
                 <button data-testid="restart-confirm-cancel" onClick={() => setConfirmRestart(false)} className="rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 py-2.5 text-sm font-semibold transition-colors duration-200">Cancel</button>
                 <button data-testid="restart-confirm-yes" onClick={doRestart} className="rounded-xl bg-blue-600 hover:bg-blue-700 text-white py-2.5 text-sm font-semibold transition-colors duration-200">Restart</button>

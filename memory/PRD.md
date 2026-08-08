@@ -90,3 +90,14 @@ trivial FastAPI scaffold (unchanged). All app logic is in the frontend.
 - Preserved existing Quick-Access categories. New footer: "NavAIgator MRECW / Smart Indoor Navigation System /
   Designed for Malla Reddy Engineering College for Women".
 - Verified by testing agent (iteration_5.json): frontend 100%, mobile 320/375/390/430 no overflow, no regression.
+
+## Iteration 7 — Install button + Live hero demo + professional hero (2026-06-08)
+- Redesigned the hero visual into a professional top-down indoor floor plan (rooms, corridors,
+  blue route from green Start to red Destination, GROUND FLOOR / 5 FLOORS labels, legend). No longer game-like.
+- Added a subtle Install PWA button (hero: install-pwa-btn, header: install-pwa-btn-header) using
+  beforeinstallprompt with a toast fallback and appinstalled handling.
+- Live hero demo: tapping the hero (hero-demo-visual) deep-links to /navigate?from=G2&to=414
+  (Library -> CAD Center). Added minimal Navigator.jsx effect to read ?from/?to and preselect start/dest
+  (routing engine untouched).
+- Removed all hyphens/em/en dashes from user-facing copy on Home (and scrubbed Navigator toast/restart-dialog dashes).
+- Verified by testing agent (iteration_6.json): frontend 100%, no visible dashes, mobile 320/375/390/430 no overflow, no regression.
