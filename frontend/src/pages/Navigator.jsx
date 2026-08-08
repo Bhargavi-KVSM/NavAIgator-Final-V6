@@ -209,6 +209,14 @@ export default function Navigator() {
     speak(step.text);
   };
 
+  const restartNav = () => {
+    if (!instructions.length) return;
+    stopSpeaking();
+    if (playTimerRef.current) clearTimeout(playTimerRef.current);
+    setStepIndex(0);
+    setPlaying(true);
+  };
+
   const selectBlock = (b) => {
     setCurrentBlock(b);
     // Default to that block's ground floor
@@ -342,6 +350,7 @@ export default function Navigator() {
           playing={playing}
           onTogglePlay={togglePlay}
           onReplay={replayStep}
+          onRestart={restartNav}
           currentStep={stepIndex}
         />
       </div>

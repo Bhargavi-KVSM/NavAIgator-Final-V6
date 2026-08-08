@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { MapPin, Flag, ArrowUpRight, ArrowRight, ArrowLeft, ArrowUp, ArrowDown, Play, Pause, RotateCcw, Building2, Clock, Route, Layers, Volume2, VolumeX, ChevronsRight, DoorOpen, ChevronUp, ChevronDown } from "lucide-react";
+import { MapPin, Flag, ArrowUpRight, ArrowRight, ArrowLeft, ArrowUp, ArrowDown, Play, Pause, RotateCcw, SkipBack, Building2, Clock, Route, Layers, Volume2, VolumeX, ChevronsRight, DoorOpen, ChevronUp, ChevronDown } from "lucide-react";
 
 const iconFor = (icon) => {
   switch (icon) {
@@ -17,7 +17,7 @@ const iconFor = (icon) => {
   }
 };
 
-export default function RoutePanel({ startNode, endNode, distance, walkTime, instructions, floorsSpanned, muted, onToggleMute, onSpeakAll, loading, playing, onTogglePlay, onReplay, currentStep }) {
+export default function RoutePanel({ startNode, endNode, distance, walkTime, instructions, floorsSpanned, muted, onToggleMute, onSpeakAll, loading, playing, onTogglePlay, onReplay, onRestart, currentStep }) {
   const hasRoute = startNode && endNode && instructions && instructions.length > 0;
   // Mobile bottom-sheet open/closed state (desktop is always the static side panel).
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -120,8 +120,8 @@ export default function RoutePanel({ startNode, endNode, distance, walkTime, ins
               })}
             </ol>
 
-            {/* Pause / Replay guided-navigation controls */}
-            <div className="mt-5 grid grid-cols-2 gap-2">
+            {/* Pause / Replay / Restart guided-navigation controls */}
+            <div className="mt-5 grid grid-cols-3 gap-2">
               <button
                 data-testid="nav-pause-btn"
                 onClick={onTogglePlay}
@@ -137,6 +137,14 @@ export default function RoutePanel({ startNode, endNode, distance, walkTime, ins
                 title="Replay current step"
               >
                 <RotateCcw className="w-4 h-4" /> Replay
+              </button>
+              <button
+                data-testid="nav-restart-btn"
+                onClick={onRestart}
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 py-3 text-sm font-semibold transition-colors duration-200"
+                title="Restart navigation from the first step"
+              >
+                <SkipBack className="w-4 h-4" /> Restart
               </button>
             </div>
 
