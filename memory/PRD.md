@@ -78,3 +78,15 @@ trivial FastAPI scaffold (unchanged). All app logic is in the frontend.
 - Verified by testing agent (iteration_4.json): frontend 100%, no regression.
 - Note: category testids are the raw singular keys (picker-category-Laboratory, -Classroom,
   -Faculty, -Administration, -Seminar Hall, -Washroom, -Facility, -Library).
+
+## Iteration 6 — Homepage-only premium refinement (2026-06-08)
+- Rewrote ONLY pages/Home.jsx (+ new real MRECW photos src/assets/homeblocks/block1..4.jpg,
+  cropped from the user's composite). No changes to Navigator/routing/search/floor data/PWA.
+- Hero: replaced generic map mock with a premium indoor-navigation SVG (stacked floors G/1/2,
+  corridors, route climbing via stairs ▲ + lift L, animated moving dot, start/dest, campus-blocks strip).
+- Block showcase: 4 image cards (actual MRECW block photos) -> open existing Navigator via /navigate?block=<id>.
+- Added: college intro band, Feature Highlights (Multi-Block, Multi-Floor, Corridor-Based Routing, PWA/Mobile),
+  MRECW official quick links (Official Website, BEES/Exam Portal, Virtual Campus Tour — target=_blank rel=noopener noreferrer).
+- Preserved existing Quick-Access categories. New footer: "NavAIgator MRECW / Smart Indoor Navigation System /
+  Designed for Malla Reddy Engineering College for Women".
+- Verified by testing agent (iteration_5.json): frontend 100%, mobile 320/375/390/430 no overflow, no regression.
