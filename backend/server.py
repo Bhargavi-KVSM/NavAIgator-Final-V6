@@ -6,7 +6,7 @@ import os
 import logging
 from pathlib import Path
 from pydantic import BaseModel, Field, ConfigDict
-from typing import List
+from typing import List, Optional
 import uuid
 from datetime import datetime, timezone
 
@@ -37,6 +37,20 @@ class StatusCheck(BaseModel):
 class StatusCheckCreate(BaseModel):
     client_name: str
 
+class Feedback(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    rating: Optional[int] = None
+    message: str = ""
+    route: Optional[str] = None
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class FeedbackCreate(BaseModel):
+    rating: Optional[int] = None
+    message: str = ""
+    route: Optional[str] = None
+
 # Add your routes to the router instead of directly to app
 @api_router.get("/")
 async def root():
@@ -65,6 +79,14 @@ async def get_status_checks():
             check['timestamp'] = datetime.fromisoformat(check['timestamp'])
     
     return status_checks
+
+@api_router.post("/feedback", response_model=Feedback)
+async def create_feedback(input: FeedbackCreate):
+    fb = Feedback(**input.model_dump())
+    doc = fb.model_dump()
+    doc['created_at'] = doc['created_at'].isoformat()
+    _ = await db.feedback.insert_one(doc)
+    return fb
 
 # Include the router in the main app
 app.include_router(api_router)

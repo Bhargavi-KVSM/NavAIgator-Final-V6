@@ -2,14 +2,25 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowLeftRight, ChevronLeft, ChevronRight, Menu, DoorOpen, X, Flag } from "lucide-react";
+import {
+  ArrowLeftRight, ChevronLeft, ChevronRight, Menu, X, Flag, Navigation,
+  Play, Pause, RotateCcw, SkipBack, Volume2, VolumeX,
+  ArrowUp, ArrowDown, ArrowLeft, ArrowRight, ChevronsRight, DoorOpen, ArrowUpRight,
+  Star, MessageSquare,
+} from "lucide-react";
 import Sidebar from "@/components/Sidebar";
 import FloorMap from "@/components/FloorMap";
-import RoutePanel from "@/components/RoutePanel";
 import SearchBar from "@/components/SearchBar";
 import { BLOCKS, floorsOfBlock, buildGlobalGraph, getSearchableRooms, findBlock, floorBlockOf } from "@/data/floorsData";
 import { findPath, splitByFloor, generateInstructions, computeDistance, estimateWalkTime } from "@/utils/pathfinding";
 import { speak, setMuted as setSpeechMuted, getMuted, stopSpeaking } from "@/utils/voice";
+
+const STEP_ICONS = {
+  play: Navigation, flag: Flag, up: ArrowUp, down: ArrowDown,
+  left: ArrowLeft, right: ArrowRight, arrow: ChevronsRight, cross: DoorOpen, stairs: ArrowUpRight,
+};
+
+const STEP_DWELL_MS = 3600; // slowed, understandable pace for progressive guidance
 
 export default function Navigator() {
   const navigate = useNavigate();
@@ -21,28 +32,31 @@ export default function Navigator() {
   const [end, setEnd] = useState(null);
   const [muted, setMutedState] = useState(getMuted());
   const [loading, setLoading] = useState(false);
-  const [route, setRoute] = useState(null); // { pathIds, parts: [{block, pathIds}] , crossBlock }
-  const [catChooser, setCatChooser] = useState(null); // { category, options: [] } when a flashcard maps to multiple rooms
-  const [stepIndex, setStepIndex] = useState(0); // current step in guided playback
-  const [playing, setPlaying] = useState(false); // guided navigation playback state
+  const [route, setRoute] = useState(null);
+  const [catChooser, setCatChooser] = useState(null);
+
+  // Active-navigation state machine: planning → active → arrived
+  const [navMode, setNavMode] = useState("planning");
+  const [stepIndex, setStepIndex] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [confirmRestart, setConfirmRestart] = useState(false);
+  const [feedback, setFeedback] = useState({ open: false, rating: 0, message: "" });
   const playTimerRef = useRef(null);
 
   const graph = useMemo(() => buildGlobalGraph(), []);
 
+  // Category destination coming from the Home screen.
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     const cat = params.get("category");
     if (!cat) return;
-    // Rooms belonging to the clicked flashcard category.
     const matches = getSearchableRooms().filter((r) => r.category === cat);
     if (matches.length === 0) {
       toast.info(`Showing ${cat}. Pick a starting point and destination.`);
     } else if (matches.length === 1) {
-      // Single location — auto-fill the destination directly.
       setEnd(matches[0]);
-      toast.info(`Destination set to ${matches[0].name}. Now pick your starting point.`);
+      toast.info("Destination selected. Please select your starting point to continue.");
     } else {
-      // Multiple locations — let the user choose which one they mean.
       setCatChooser({ category: cat, options: matches });
     }
   }, [location.search]);
@@ -50,12 +64,9 @@ export default function Navigator() {
   const pickCategoryOption = (opt) => {
     setEnd(opt);
     setCatChooser(null);
-    toast.info(`Destination set to ${opt.name}. Now pick your starting point.`);
+    toast.info("Destination selected. Please select your starting point to continue.");
   };
 
-  // Optional: open the navigator focused on a specific block (from the home
-  // "Explore blocks" buttons). Additive — when no ?block= is present, the
-  // default block/floor stay exactly as before.
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     const blk = params.get("block");
@@ -69,9 +80,8 @@ export default function Navigator() {
   const startNode = useMemo(() => (start ? { ...graph.nodes[start.id], id: start.id, name: start.name, floorLabel: start.floorLabel, floor: start.floor, block: start.block, blockLabel: start.blockLabel } : null), [start, graph]);
   const endNode   = useMemo(() => (end   ? { ...graph.nodes[end.id],   id: end.id,   name: end.name,   floorLabel: end.floorLabel,   floor: end.floor,   block: end.block,   blockLabel: end.blockLabel } : null), [end, graph]);
 
-  const { instructions, distance, walkTime, floorsSpanned, segments } = useMemo(() => {
-    if (!route) return { instructions: [], distance: 0, walkTime: 0, floorsSpanned: "1", segments: [] };
-    const segs = splitByFloor(graph, route.pathIds);
+  const { instructions, distance, walkTime } = useMemo(() => {
+    if (!route) return { instructions: [], distance: 0, walkTime: 0 };
     let instr = [];
     let d = 0;
     if (route.crossBlock) {
@@ -86,19 +96,17 @@ export default function Navigator() {
       instr = generateInstructions(graph, route.pathIds);
       d = computeDistance(graph, route.pathIds);
     }
-    const wt = estimateWalkTime(d);
-    const uniqueFloors = new Set(segs.map((s) => s.floor));
-    return { instructions: instr, distance: d, walkTime: wt, floorsSpanned: `${uniqueFloors.size}`, segments: segs };
+    return { instructions: instr, distance: d, walkTime: estimateWalkTime(d) };
   }, [route, graph]);
 
-  // Compute route when both endpoints are chosen
+  // Compute the route when both endpoints are chosen (preview only — navigation
+  // does NOT begin until the user presses START NAVIGATION).
   useEffect(() => {
     if (!start || !end) { setRoute(null); return; }
     if (start.id === end.id) { toast.warning("Start and destination are the same."); setRoute(null); return; }
     setLoading(true);
     stopSpeaking();
     const t = setTimeout(() => {
-      // Cross-block?
       if (start.block !== end.block) {
         const sBlock = findBlock(start.block);
         const dBlock = findBlock(end.block);
@@ -110,11 +118,10 @@ export default function Navigator() {
           parts: [{ block: start.block, pathIds: p1 }, { block: end.block, pathIds: p2 }],
           crossBlock: true,
         });
-        // Focus on start floor and start block
         setCurrentBlock(start.block);
         setCurrentFloor(start.floor);
         setLoading(false);
-        toast.success(`Cross-block route ready — ${sBlock.label} → ${dBlock.label}`);
+        toast.success(`Route ready — ${sBlock.label} → ${dBlock.label}`);
         return;
       }
       const p = findPath(graph, start.id, end.id);
@@ -128,26 +135,16 @@ export default function Navigator() {
     return () => clearTimeout(t);
   }, [start, end, graph]);
 
-  // Guided step-by-step playback. Voice reads the SAME textual steps shown in the
-  // Route panel, floor switching follows each step, and progression is slowed down
-  // so the movement is easy to follow. The route/A* algorithm is untouched.
-  const STEP_DWELL_MS = 3600; // slowed pace so each step is understandable
-
-  // (Re)start playback whenever a fresh route / instruction set is produced.
+  // A fresh route resets progression but never auto-starts playback.
   useEffect(() => {
-    if (instructions.length > 0) {
-      setStepIndex(0);
-      setPlaying(true);
-    } else {
-      setPlaying(false);
-      setStepIndex(0);
-    }
+    setStepIndex(0);
+    setPlaying(false);
   }, [instructions]);
 
-  // Drive the current step: sync the floor, speak the step text, then advance.
+  // Progressive guidance driver — only runs in active navigation mode.
   useEffect(() => {
     if (playTimerRef.current) { clearTimeout(playTimerRef.current); playTimerRef.current = null; }
-    if (!playing || instructions.length === 0) return;
+    if (navMode !== "active" || !playing || instructions.length === 0) return;
     const step = instructions[stepIndex];
     if (!step) return;
     if (step.floor) {
@@ -157,17 +154,20 @@ export default function Navigator() {
     speak(step.text);
     const isLast = stepIndex >= instructions.length - 1;
     playTimerRef.current = setTimeout(() => {
-      if (isLast) setPlaying(false);
+      if (isLast) { setPlaying(false); setNavMode("arrived"); }
       else setStepIndex((i) => Math.min(i + 1, instructions.length - 1));
     }, STEP_DWELL_MS);
     return () => { if (playTimerRef.current) clearTimeout(playTimerRef.current); };
-  }, [playing, stepIndex, instructions]);
+  }, [navMode, playing, stepIndex, instructions]);
 
-  // Stop any speech when leaving the navigator.
   useEffect(() => () => stopSpeaking(), []);
 
   const allFloors = useMemo(() => BLOCKS.flatMap((b) => b.floors), []);
   const floor = allFloors.find((f) => f.id === currentFloor) || floorsOfBlock(currentBlock)[0];
+  const currentBlockLabel = findBlock(currentBlock)?.label || "";
+  const currentInstruction = instructions[stepIndex];
+  const InstrIcon = STEP_ICONS[currentInstruction?.icon] || Navigation;
+  const timeStr = walkTime < 1 ? `${Math.round(walkTime * 60)} sec` : `${walkTime.toFixed(1)} min`;
 
   const swap = () => {
     if (!start && !end) return;
@@ -180,115 +180,199 @@ export default function Navigator() {
     if (nv) toast("Voice guidance muted"); else toast("Voice guidance on");
   };
 
-  const speakAll = () => {
-    if (!instructions.length) return;
-    const text = instructions.map((s) => s.text).join(" ");
-    setSpeechMuted(false); setMutedState(false);
-    speak(text);
+  const selectBlock = (b) => {
+    setCurrentBlock(b);
+    const first = floorsOfBlock(b)[0];
+    if (first) setCurrentFloor(first.id);
+  };
+
+  const startNavigation = () => {
+    if (!start && !end) { toast.warning("Please select your starting point and destination."); return; }
+    if (!start) { toast.warning("Please select your starting point."); return; }
+    if (!end) { toast.warning("Please select your destination."); return; }
+    if (loading || !route) { toast.info("Preparing your route… please tap Start again in a moment."); return; }
+    // Dismiss the mobile keyboard so it never covers the floor plan.
+    if (typeof document !== "undefined" && document.activeElement && document.activeElement.blur) {
+      document.activeElement.blur();
+    }
+    setStepIndex(0);
+    setNavMode("active");
+    setPlaying(true);
   };
 
   const togglePlay = () => {
-    if (!instructions.length) return;
     if (playing) {
       setPlaying(false);
       stopSpeaking();
       if (playTimerRef.current) clearTimeout(playTimerRef.current);
     } else {
-      // If the walk already finished, start again from the first step.
-      if (stepIndex >= instructions.length - 1) setStepIndex(0);
       setPlaying(true);
     }
   };
 
-  const replayStep = () => {
+  const repeatStep = () => {
     const step = instructions[stepIndex];
     if (!step) return;
-    setSpeechMuted(false);
-    setMutedState(false);
+    setSpeechMuted(false); setMutedState(false);
     stopSpeaking();
     speak(step.text);
   };
 
-  const restartNav = () => {
-    if (!instructions.length) return;
+  const doRestart = () => {
+    setConfirmRestart(false);
     stopSpeaking();
     if (playTimerRef.current) clearTimeout(playTimerRef.current);
     setStepIndex(0);
+    setNavMode("active");
     setPlaying(true);
   };
 
-  const selectBlock = (b) => {
-    setCurrentBlock(b);
-    // Default to that block's ground floor
-    const first = floorsOfBlock(b)[0];
-    if (first) setCurrentFloor(first.id);
+  const exitActive = () => {
+    setPlaying(false);
+    stopSpeaking();
+    if (playTimerRef.current) clearTimeout(playTimerRef.current);
+    setNavMode("planning");
+    setStepIndex(0);
   };
+
+  const navigateAgain = () => {
+    setPlaying(false);
+    stopSpeaking();
+    setNavMode("planning");
+    setStepIndex(0);
+    setStart(null);
+    setEnd(null);
+    setRoute(null);
+  };
+
+  const submitFeedback = async () => {
+    try {
+      await fetch(`${process.env.REACT_APP_BACKEND_URL}/api/feedback`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          rating: feedback.rating || null,
+          message: feedback.message || "",
+          route: start && end ? `${start.name} → ${end.name}` : null,
+        }),
+      });
+    } catch (e) { /* non-blocking */ }
+    toast.success("Thanks for your feedback!");
+    setFeedback({ open: false, rating: 0, message: "" });
+    navigateAgain();
+  };
+
+  const planningHint = !start && !end ? "Select your destination, then your starting point"
+    : !start ? "Select your starting point"
+    : !end ? "Select your destination"
+    : loading ? "Preparing route…" : null;
+
+  const ctrlBtn = "w-9 h-9 md:w-10 md:h-10 rounded-full flex items-center justify-center border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-colors duration-200 shrink-0";
 
   return (
     <div className="h-screen w-full flex flex-col overflow-hidden bg-[#F8FAFC]">
-      <div className="md:hidden flex items-center justify-between px-4 py-3 border-b border-slate-200 bg-white">
-        <button onClick={() => navigate("/")} className="w-9 h-9 rounded-lg bg-slate-100 flex items-center justify-center" data-testid="mobile-back-btn">
-          <ChevronLeft className="w-4 h-4" />
-        </button>
-        <div className="font-display font-bold text-sm">NavAIgator · {floor.label}</div>
-        <div className="w-9" />
-      </div>
+      {/* Mobile top bar — planning only */}
+      {navMode === "planning" && (
+        <div className="md:hidden flex items-center justify-between px-4 py-3 border-b border-slate-200 bg-white">
+          <button onClick={() => navigate("/")} className="w-9 h-9 rounded-lg bg-slate-100 flex items-center justify-center" data-testid="mobile-back-btn">
+            <ChevronLeft className="w-4 h-4" />
+          </button>
+          <div className="font-display font-bold text-sm">NavAIgator · {floor.label}</div>
+          <div className="w-9" />
+        </div>
+      )}
 
       <div className="flex-1 flex overflow-hidden">
-        <Sidebar
-          currentBlock={currentBlock}
-          onSelectBlock={selectBlock}
-          currentFloor={currentFloor}
-          onSelectFloor={(fid) => {
-            setCurrentFloor(fid);
-            setCurrentBlock(floorBlockOf(fid) || "b2");
-          }}
-          collapsed={collapsed}
-        />
+        {navMode === "planning" && (
+          <Sidebar
+            currentBlock={currentBlock}
+            onSelectBlock={selectBlock}
+            currentFloor={currentFloor}
+            onSelectFloor={(fid) => { setCurrentFloor(fid); setCurrentBlock(floorBlockOf(fid) || "b2"); }}
+            collapsed={collapsed}
+          />
+        )}
 
         <main className="flex-1 flex flex-col min-w-0">
-          <div className="relative z-20 p-4 md:p-6 border-b border-slate-200 bg-white/80 backdrop-blur">
-            <div className="flex items-center gap-3">
-              <button data-testid="sidebar-toggle-btn" onClick={() => setCollapsed((v) => !v)} className="hidden md:flex w-10 h-10 rounded-xl border border-slate-200 bg-white items-center justify-center hover:bg-slate-50 transition-colors duration-200">
-                <Menu className="w-4 h-4 text-slate-600" />
-              </button>
-              <div className="flex-1 grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] gap-3 md:gap-4 items-end">
-                <SearchBar label="Starting point" placeholder="Search room, lab, library…" value={start} onSelect={setStart} testId="search-start" icon="pin" />
-                <button data-testid="swap-btn" onClick={swap} className="hidden md:flex w-10 h-10 rounded-full border border-slate-200 bg-white items-center justify-center hover:bg-slate-50 transition-colors duration-200 mb-1" title="Swap start & destination">
-                  <ArrowLeftRight className="w-4 h-4 text-slate-600" />
+          {/* ================= TOP ZONE ================= */}
+          {navMode === "planning" ? (
+            <div className="relative z-20 p-4 md:p-6 border-b border-slate-200 bg-white/80 backdrop-blur">
+              <div className="flex items-center gap-3">
+                <button data-testid="sidebar-toggle-btn" onClick={() => setCollapsed((v) => !v)} className="hidden md:flex w-10 h-10 rounded-xl border border-slate-200 bg-white items-center justify-center hover:bg-slate-50 transition-colors duration-200">
+                  <Menu className="w-4 h-4 text-slate-600" />
                 </button>
-                <SearchBar label="Destination" placeholder="Where to?" value={end} onSelect={setEnd} testId="search-end" icon="flag" />
+                <div className="flex-1 grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] gap-3 md:gap-4 items-end">
+                  <SearchBar label="Starting point" placeholder="Search room, lab, library…" value={start} onSelect={setStart} testId="search-start" icon="pin" />
+                  <button data-testid="swap-btn" onClick={swap} className="hidden md:flex w-10 h-10 rounded-full border border-slate-200 bg-white items-center justify-center hover:bg-slate-50 transition-colors duration-200 mb-1" title="Swap start & destination">
+                    <ArrowLeftRight className="w-4 h-4 text-slate-600" />
+                  </button>
+                  <SearchBar label="Destination" placeholder="Where to?" value={end} onSelect={setEnd} testId="search-end" icon="flag" />
+                </div>
+              </div>
+
+              {/* Mobile block + floor tabs */}
+              <div className="md:hidden mt-3 space-y-2">
+                <div className="flex gap-2">
+                  {BLOCKS.map((b) => (
+                    <button
+                      key={b.id}
+                      data-testid={`mobile-block-${b.id}`}
+                      onClick={() => selectBlock(b.id)}
+                      className={`flex-1 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors duration-200 ${currentBlock === b.id ? "bg-blue-600 text-white" : "bg-white text-slate-700 border border-slate-200"}`}
+                    >{b.label}</button>
+                  ))}
+                </div>
+                <div className="flex gap-2 overflow-x-auto slim-scroll pb-1">
+                  {floorsOfBlock(currentBlock).map((f) => (
+                    <button
+                      key={f.id}
+                      data-testid={`mobile-floor-${f.id}`}
+                      onClick={() => setCurrentFloor(f.id)}
+                      className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors duration-200 ${currentFloor === f.id ? "bg-blue-600 text-white" : "bg-white text-slate-700 border border-slate-200"}`}
+                    >{f.label}</button>
+                  ))}
+                </div>
               </div>
             </div>
-
-            {/* Mobile block + floor tabs */}
-            <div className="md:hidden mt-3 space-y-2">
-              <div className="flex gap-2">
-                {BLOCKS.map((b) => (
-                  <button
-                    key={b.id}
-                    data-testid={`mobile-block-${b.id}`}
-                    onClick={() => selectBlock(b.id)}
-                    className={`flex-1 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors duration-200 ${currentBlock === b.id ? "bg-blue-600 text-white" : "bg-white text-slate-700 border border-slate-200"}`}
-                  >{b.label}</button>
-                ))}
-              </div>
-              <div className="flex gap-2 overflow-x-auto slim-scroll pb-1">
-                {floorsOfBlock(currentBlock).map((f) => (
-                  <button
-                    key={f.id}
-                    data-testid={`mobile-floor-${f.id}`}
-                    onClick={() => setCurrentFloor(f.id)}
-                    className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors duration-200 ${currentFloor === f.id ? "bg-blue-600 text-white" : "bg-white text-slate-700 border border-slate-200"}`}
-                  >{f.label}</button>
-                ))}
+          ) : (
+            <div className="relative z-20 px-4 py-3 md:px-6 md:py-4 border-b border-slate-200 bg-white/90 backdrop-blur" data-testid="nav-guidance-bar">
+              <div className="flex items-center gap-3">
+                <button data-testid="nav-exit-btn" onClick={exitActive} className="w-9 h-9 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center shrink-0 transition-colors duration-200">
+                  <ChevronLeft className="w-4 h-4 text-slate-700" />
+                </button>
+                <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0">
+                  <InstrIcon className="w-5 h-5" strokeWidth={2.4} />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="text-[10px] uppercase tracking-widest font-semibold text-blue-600">
+                    {instructions.length ? `Step ${stepIndex + 1} of ${instructions.length}` : "Guidance"}
+                  </div>
+                  <div data-testid="nav-instruction-text" className="font-display text-base md:text-lg font-bold text-slate-900 leading-snug line-clamp-2">
+                    {currentInstruction?.text || "Calculating route…"}
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button data-testid="nav-repeat-btn" onClick={repeatStep} className={ctrlBtn} title="Repeat current instruction">
+                    <RotateCcw className="w-4 h-4" />
+                  </button>
+                  <button data-testid="nav-pause-btn" onClick={togglePlay} className={ctrlBtn} title={playing ? "Pause" : "Resume"}>
+                    {playing ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
+                  </button>
+                  <button data-testid="nav-restart-btn" onClick={() => setConfirmRestart(true)} className={ctrlBtn} title="Restart navigation">
+                    <SkipBack className="w-4 h-4" />
+                  </button>
+                  <button data-testid="voice-toggle-btn" onClick={toggleMute} className={ctrlBtn} title={muted ? "Unmute voice" : "Mute voice"}>
+                    {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+                  </button>
+                </div>
               </div>
             </div>
-          </div>
+          )}
 
+          {/* ================= MIDDLE ZONE (map) ================= */}
           <div className="flex-1 relative p-4 md:p-6 overflow-hidden">
             <AnimatePresence mode="wait">
-              <motion.div key={currentFloor} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.35 }} className="w-full h-full">
+              <motion.div key={currentFloor} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.9 }} className="w-full h-full">
                 <FloorMap
                   floor={floor}
                   graph={graph}
@@ -300,98 +384,64 @@ export default function Navigator() {
               </motion.div>
             </AnimatePresence>
 
-            {/* Cross-block banner */}
-            {route?.crossBlock && (
-              <div className="absolute bottom-24 left-1/2 -translate-x-1/2 max-w-md rounded-2xl bg-amber-50 border border-amber-200 shadow-lg px-4 py-3 flex items-start gap-3" data-testid="cross-block-banner">
-                <div className="w-9 h-9 rounded-full bg-amber-500 text-white flex items-center justify-center shrink-0"><DoorOpen className="w-4 h-4" /></div>
-                <div className="text-xs text-amber-900 leading-snug">
-                  <b>Cross-block navigation.</b> Exit {findBlock(route.parts[0].block).label} through its Main Entrance, then head to {findBlock(route.parts[1].block).label} Main Entrance to continue.
-                </div>
-              </div>
-            )}
-
-            {/* Floor stepper */}
-            {segments.length > 1 && (
-              <div className="absolute bottom-20 lg:bottom-8 left-1/2 -translate-x-1/2 rounded-full bg-white/95 backdrop-blur border border-slate-200 shadow-lg px-2 py-2 flex items-center gap-1 max-w-[90vw] overflow-x-auto slim-scroll" data-testid="floor-stepper">
-                {segments.map((s, i) => {
-                  const f = allFloors.find((x) => x.id === s.floor);
-                  if (!f) return null;
-                  const active = currentFloor === s.floor;
-                  const stepBlock = floorBlockOf(s.floor) || "b2";
-                  const blockPrefix = `${stepBlock.toUpperCase()}·`;
-                  return (
-                    <button
-                      key={i}
-                      data-testid={`floor-stepper-${s.floor}`}
-                      onClick={() => { setCurrentFloor(s.floor); setCurrentBlock(stepBlock); }}
-                      className={`px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1 transition-colors duration-200 ${active ? "bg-blue-600 text-white" : "text-slate-600 hover:bg-slate-100"}`}
-                    >
-                      {blockPrefix}{f.short}
-                      {i < segments.length - 1 && <ChevronRight className="w-3 h-3 opacity-70" />}
-                    </button>
-                  );
-                })}
+            {/* Planning CTA — START NAVIGATION */}
+            {navMode === "planning" && (
+              <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-2 w-[calc(100%-2rem)] max-w-md">
+                {planningHint && (
+                  <div className="px-3 py-1.5 rounded-full bg-white/95 border border-slate-200 shadow text-xs font-medium text-slate-600 text-center">
+                    {planningHint}
+                  </div>
+                )}
+                <button
+                  data-testid="start-navigation-btn"
+                  onClick={startNavigation}
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-blue-600 hover:bg-blue-700 text-white px-6 py-3.5 text-sm font-bold shadow-lg shadow-blue-500/30 transition-colors duration-200"
+                >
+                  <Navigation className="w-4 h-4" /> START NAVIGATION
+                </button>
               </div>
             )}
           </div>
-        </main>
 
-        <RoutePanel
-          startNode={startNode ? { name: start.name, floorLabel: `${start.blockLabel} · ${start.floorLabel}` } : null}
-          endNode={endNode ? { name: end.name, floorLabel: `${end.blockLabel} · ${end.floorLabel}` } : null}
-          distance={distance}
-          walkTime={walkTime}
-          floorsSpanned={floorsSpanned}
-          instructions={instructions}
-          muted={muted}
-          onToggleMute={toggleMute}
-          onSpeakAll={speakAll}
-          loading={loading}
-          playing={playing}
-          onTogglePlay={togglePlay}
-          onReplay={replayStep}
-          onRestart={restartNav}
-          currentStep={stepIndex}
-        />
+          {/* ================= BOTTOM ZONE (summary) ================= */}
+          {navMode !== "planning" && end && (
+            <div className="relative z-20 border-t border-slate-200 bg-white px-4 py-3 md:px-6 md:py-4 flex items-center gap-3" data-testid="bottom-summary">
+              <div className="w-11 h-11 rounded-xl bg-red-50 text-red-600 flex items-center justify-center shrink-0"><Flag className="w-5 h-5" /></div>
+              <div className="flex-1 min-w-0">
+                <div className="font-display text-base md:text-lg font-bold text-slate-900 truncate" data-testid="summary-destination">{end.name}</div>
+                <div className="text-sm text-slate-700" data-testid="summary-distance">{distance.toFixed(0)} m • {timeStr}</div>
+              </div>
+              <div className="text-right shrink-0" data-testid="summary-location">
+                <div className="text-xs font-semibold text-slate-900">{currentBlockLabel}</div>
+                <div className="text-xs text-slate-500">{floor.label}</div>
+              </div>
+            </div>
+          )}
+        </main>
       </div>
 
-      {/* Category chooser — appears when a flashcard maps to multiple rooms */}
+      {/* Category chooser */}
       <AnimatePresence>
         {catChooser && (
           <motion.div
             data-testid="category-chooser-overlay"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
             className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm"
             onClick={() => setCatChooser(null)}
           >
             <motion.div
-              initial={{ opacity: 0, y: 16, scale: 0.98 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 16, scale: 0.98 }}
-              transition={{ duration: 0.25 }}
-              onClick={(e) => e.stopPropagation()}
+              initial={{ opacity: 0, y: 16, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 16, scale: 0.98 }}
+              transition={{ duration: 0.25 }} onClick={(e) => e.stopPropagation()}
               className="w-full max-w-md rounded-3xl bg-white shadow-[0_30px_60px_rgb(15,23,42,0.25)] border border-slate-200 overflow-hidden"
             >
               <div className="p-5 border-b border-slate-100 flex items-start gap-3">
-                <div className="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center shrink-0">
-                  <Flag className="w-5 h-5 text-blue-600" />
-                </div>
+                <div className="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center shrink-0"><Flag className="w-5 h-5 text-blue-600" /></div>
                 <div className="flex-1 min-w-0">
                   <div className="text-[10px] font-semibold tracking-widest uppercase text-blue-600">Choose destination</div>
-                  <div className="font-display text-lg font-bold text-slate-900 leading-tight">
-                    Which {catChooser.category} do you mean?
-                  </div>
+                  <div className="font-display text-lg font-bold text-slate-900 leading-tight">Which {catChooser.category} do you mean?</div>
                   <div className="text-xs text-slate-500 mt-0.5">{catChooser.options.length} locations found · pick one</div>
                 </div>
-                <button
-                  data-testid="category-chooser-close"
-                  onClick={() => setCatChooser(null)}
-                  className="w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-400 shrink-0"
-                >
-                  <X className="w-4 h-4" />
-                </button>
+                <button data-testid="category-chooser-close" onClick={() => setCatChooser(null)} className="w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-400 shrink-0"><X className="w-4 h-4" /></button>
               </div>
               <div className="max-h-[60vh] overflow-auto slim-scroll p-2">
                 {catChooser.options.map((opt) => (
@@ -401,9 +451,7 @@ export default function Navigator() {
                     onClick={() => pickCategoryOption(opt)}
                     className="w-full text-left px-3 py-3 rounded-xl flex items-center gap-3 hover:bg-blue-50 transition-colors duration-150"
                   >
-                    <div className="w-9 h-9 rounded-lg bg-blue-50 text-blue-700 flex items-center justify-center font-display font-bold text-xs shrink-0">
-                      {opt.number}
-                    </div>
+                    <div className="w-9 h-9 rounded-lg bg-blue-50 text-blue-700 flex items-center justify-center font-display font-bold text-xs shrink-0">{opt.number}</div>
                     <div className="flex-1 min-w-0">
                       <div className="text-sm font-semibold text-slate-900 truncate">{opt.name}</div>
                       <div className="text-xs text-slate-500 truncate">{opt.blockLabel} · {opt.floorLabel}</div>
@@ -417,6 +465,99 @@ export default function Navigator() {
         )}
       </AnimatePresence>
 
+      {/* Restart confirmation */}
+      <AnimatePresence>
+        {confirmRestart && (
+          <motion.div
+            data-testid="restart-confirm-dialog"
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm"
+            onClick={() => setConfirmRestart(false)}
+          >
+            <motion.div
+              initial={{ opacity: 0, y: 16, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 16, scale: 0.98 }}
+              transition={{ duration: 0.2 }} onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-xs rounded-3xl bg-white shadow-2xl border border-slate-200 p-6 text-center"
+            >
+              <div className="w-12 h-12 rounded-2xl bg-blue-50 flex items-center justify-center mx-auto mb-3"><SkipBack className="w-5 h-5 text-blue-600" /></div>
+              <div className="font-display text-lg font-bold text-slate-900">Restart navigation?</div>
+              <div className="text-xs text-slate-500 mt-1">The route stays the same — guidance starts again from the first step.</div>
+              <div className="mt-5 grid grid-cols-2 gap-2">
+                <button data-testid="restart-confirm-cancel" onClick={() => setConfirmRestart(false)} className="rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 py-2.5 text-sm font-semibold transition-colors duration-200">Cancel</button>
+                <button data-testid="restart-confirm-yes" onClick={doRestart} className="rounded-xl bg-blue-600 hover:bg-blue-700 text-white py-2.5 text-sm font-semibold transition-colors duration-200">Restart</button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Arrival screen */}
+      <AnimatePresence>
+        {navMode === "arrived" && (
+          <motion.div
+            data-testid="arrival-screen"
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/45 backdrop-blur-sm"
+          >
+            <motion.div
+              initial={{ opacity: 0, y: 20, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 20, scale: 0.96 }}
+              transition={{ duration: 0.3 }}
+              className="w-full max-w-sm rounded-3xl bg-white shadow-2xl border border-slate-200 p-7 text-center"
+            >
+              <div className="w-16 h-16 rounded-full bg-emerald-50 flex items-center justify-center mx-auto mb-4"><Flag className="w-7 h-7 text-emerald-600" /></div>
+              <div className="font-display text-xl font-black text-slate-900 leading-tight">You've arrived at {end?.name}.</div>
+              <div className="text-sm text-slate-500 mt-1">{currentBlockLabel} · {floor.label}</div>
+              <div className="mt-6 space-y-2">
+                <button data-testid="arrival-navigate-again" onClick={navigateAgain} className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-blue-600 hover:bg-blue-700 text-white py-3 text-sm font-bold transition-colors duration-200">
+                  <Navigation className="w-4 h-4" /> Navigate Again
+                </button>
+                <button data-testid="arrival-feedback" onClick={() => setFeedback({ open: true, rating: 0, message: "" })} className="w-full inline-flex items-center justify-center gap-2 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 py-3 text-sm font-semibold transition-colors duration-200">
+                  <MessageSquare className="w-4 h-4" /> Give Feedback
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Feedback modal */}
+      <AnimatePresence>
+        {feedback.open && (
+          <motion.div
+            data-testid="feedback-modal"
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-900/45 backdrop-blur-sm"
+            onClick={() => setFeedback((f) => ({ ...f, open: false }))}
+          >
+            <motion.div
+              initial={{ opacity: 0, y: 16, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 16, scale: 0.98 }}
+              transition={{ duration: 0.25 }} onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md rounded-3xl bg-white shadow-2xl border border-slate-200 p-6"
+            >
+              <div className="flex items-center justify-between">
+                <div className="font-display text-lg font-bold text-slate-900">How was your navigation?</div>
+                <button data-testid="feedback-close" onClick={() => setFeedback((f) => ({ ...f, open: false }))} className="w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-400"><X className="w-4 h-4" /></button>
+              </div>
+              <div className="flex items-center gap-1.5 mt-4">
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <button key={n} data-testid={`feedback-star-${n}`} onClick={() => setFeedback((f) => ({ ...f, rating: n }))} className="p-1">
+                    <Star className={`w-6 h-6 ${n <= feedback.rating ? "text-amber-400 fill-amber-400" : "text-slate-300"}`} />
+                  </button>
+                ))}
+              </div>
+              <textarea
+                data-testid="feedback-text"
+                value={feedback.message}
+                onChange={(e) => setFeedback((f) => ({ ...f, message: e.target.value }))}
+                placeholder="Tell us what worked well or what we can improve…"
+                rows={4}
+                className="mt-4 w-full rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+              <button data-testid="feedback-submit" onClick={submitFeedback} className="mt-4 w-full rounded-xl bg-blue-600 hover:bg-blue-700 text-white py-3 text-sm font-semibold transition-colors duration-200">Submit feedback</button>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
