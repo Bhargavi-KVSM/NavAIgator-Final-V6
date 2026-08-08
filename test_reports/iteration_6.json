@@ -1,0 +1,27 @@
+{
+  "summary": "Frontend-only test of NavAIgator homepage refinements + Navigator deep-link. All 9 requested checks PASS. Hero SVG floor plan renders professionally with rooms (Library, Seminar Hall, Laboratory, Classroom 101, Washrooms, CAD Center), corridors, blue route, green start, red destination, GROUND FLOOR / 5 FLOORS labels, and Start/Route/Destination legend. Clicking (and pressing Enter on) hero-demo-visual navigates to /navigate?from=G2&to=414 which correctly preselects Library (start) and CAD Center (end); a route computes and a green 'Route ready' toast appears with START NAVIGATION button available. Install buttons (install-pwa-btn hero and install-pwa-btn-header) exist and clicking them without a pending beforeinstallprompt does not crash. Visible homepage body text scanned line-by-line for '-', U+2013, U+2014 — 0 hyphen/dash lines found. 4 block cards present, all navigate to /navigate?block=b*, all block images loaded with naturalWidth ~521px. Three MRECW quick links have target=_blank, rel='noopener noreferrer' and correct hrefs (mallareddyecw.com, mrecwexamcell.com/Login.aspx, aparna360views.com/F1LuoJFbIA/...). Footer contains exact required 3 lines. Mobile viewports 320/375/390/430 all report scrollWidth == clientWidth (no horizontal overflow). Normal /navigate (no params) still renders planning UI with start/end SearchBars and START NAVIGATION.",
+  "backend_issues": { "critical": [], "minor": [] },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Navigator (post deep-link)", "issues": ["Route-ready sonner toast text 'Route ready — 5 floor(s)' uses an em dash (U+2014). Requirement scope was 'homepage visible text', so this does not fail the assertion, but given the user's stated aversion to hyphens/dashes it is worth cleaning up in Navigator.jsx toast strings (also 'The route stays the same — guidance starts again...' and cross-block toast). Not blocking."]}
+    ]
+  },
+  "test_report_links": [".screenshots/home_hero.png", ".screenshots/navigator_deeplink.png"],
+  "action_items": [
+    "OPTIONAL (nice to have, not blocking): scrub em/en dashes from Navigator.jsx user-facing strings/toasts to match the no-dash convention used on Home. Occurrences: 'Route ready — <label>' (2 places), 'The route stays the same — guidance starts again from the first step.' in restart confirm dialog."
+  ],
+  "critical_code_review_comments": [
+    "Home.jsx IndoorNavVisual is a self-contained inline SVG with pulse ring class 'pulse-ring' — verify that CSS class is defined in App.css/index.css; if not defined the ring will just render statically (non-blocking, cosmetic).",
+    "Home.jsx installApp handler correctly guards deferredRef.current and falls back to toast — good. Consider persisting 'installed' state via display-mode:standalone check to hide the button when already installed.",
+    "Navigator.jsx has two separate useEffects listening to location.search (one for block, one for from/to). Consider consolidating to reduce re-runs.",
+    "Navigator.jsx toasts still contain em dashes even though homepage was cleaned — inconsistent copy convention."
+  ],
+  "updated_files": [],
+  "success_rate": { "backend": "n/a", "frontend": "100%" },
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "All homepage refinement requirements verified via automated browser testing against the public preview URL. Hero floor-plan visual is professional (verified via screenshot). Deep-link /navigate?from=G2&to=414 preselects Library and CAD Center and route computes. If asked to further clean copy, extend the no-dash scan to Navigator toasts as noted."
+}

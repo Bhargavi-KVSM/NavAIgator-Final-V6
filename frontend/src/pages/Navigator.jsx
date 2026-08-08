@@ -77,6 +77,17 @@ export default function Navigator() {
     }
   }, [location.search]);
 
+  // Live hero demo deep-link: /navigate?from=<id>&to=<id> preselects a sample route.
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const from = params.get("from");
+    const to = params.get("to");
+    if (!from && !to) return;
+    const rooms = getSearchableRooms();
+    if (from) { const f = rooms.find((r) => r.id === from); if (f) setStart(f); }
+    if (to) { const t = rooms.find((r) => r.id === to); if (t) setEnd(t); }
+  }, [location.search]);
+
   const startNode = useMemo(() => (start ? { ...graph.nodes[start.id], id: start.id, name: start.name, floorLabel: start.floorLabel, floor: start.floor, block: start.block, blockLabel: start.blockLabel } : null), [start, graph]);
   const endNode   = useMemo(() => (end   ? { ...graph.nodes[end.id],   id: end.id,   name: end.name,   floorLabel: end.floorLabel,   floor: end.floor,   block: end.block,   blockLabel: end.blockLabel } : null), [end, graph]);
 
