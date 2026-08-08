@@ -53,19 +53,25 @@ function rollAnswer(text) {
   return { handled: true, text: lines.join("\n"), student: p, actions };
 }
 
+const STOPWORDS = new Set([
+  "is", "in", "on", "of", "to", "the", "a", "an", "are", "and", "for", "do", "does",
+  "can", "with", "from", "at", "my", "me", "it", "this", "that", "why", "how", "what",
+  "who", "when", "where", "which", "was", "were", "be", "been", "you", "your", "i", "am",
+]);
+
 function findRooms(q) {
-  const s = q.toLowerCase();
+  const s = q.toLowerCase().trim();
   return rooms()
     .map((r) => {
       const hay = `${r.number} ${r.name} ${r.category} ${r.keywords.join(" ")} ${r.blockLabel} ${r.floorLabel}`.toLowerCase();
       let score = 0;
       if (`${r.name}`.toLowerCase() === s) score += 100;
       if (`${r.number}`.toLowerCase() === s) score += 90;
-      if (hay.includes(s)) score += 40;
-      s.split(/\s+/).forEach((w) => { if (w.length > 1 && hay.includes(w)) score += 8; });
+      if (s.length >= 3 && hay.includes(s)) score += 40;
+      s.split(/\s+/).forEach((w) => { if (w.length >= 3 && !STOPWORDS.has(w) && hay.includes(w)) score += 8; });
       return { r, score };
     })
-    .filter((x) => x.score > 0)
+    .filter((x) => x.score >= 16)
     .sort((a, b) => b.score - a.score)
     .slice(0, 5)
     .map((x) => x.r);

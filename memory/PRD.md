@@ -101,3 +101,20 @@ trivial FastAPI scaffold (unchanged). All app logic is in the frontend.
   (routing engine untouched).
 - Removed all hyphens/em/en dashes from user-facing copy on Home (and scrubbed Navigator toast/restart-dialog dashes).
 - Verified by testing agent (iteration_6.json): frontend 100%, no visible dashes, mobile 320/375/390/430 no overflow, no regression.
+
+## Iteration 8 — Installed-state, Guided speed, Hybrid AI Assistant (2026-06-08)
+- Installed State: Home install buttons auto-hide when running as installed PWA (standalone display-mode + appinstalled).
+- Guided Speed: Fast/Normal/Slow control in active-nav guidance bar (SPEED_DWELL fast2200/normal3600/slow5200); spokenRef prevents re-speak on speed change. Route/voice content unchanged.
+- Hybrid AI Assistant (Home + Navigator floating chat):
+  * PRIMARY offline rule engine (src/assistant/campusEngine.js + rollNumber.js): deterministic roll-number -> dept -> block
+    (IoT/CSIT/IT->B4, CSE->Block6 [not in map, no nav], ECE/EEE/DS->B1, AIML->B2; LE via 'RH5'; years 23..26).
+    Room/place search, block info, category shortcuts, quick links, help. Works fully offline; deep-links into existing
+    navigator (?block=, ?to=, ?category=). Never depends on Gemini for navigation.
+  * SECONDARY optional Gemini fallback: backend POST /api/assistant/ask reads GEMINI_API_KEY (EMPTY by default => {answer:null,
+    source:'disabled'}); Gemini 1.5 Flash REST via urllib wrapped in try/except => graceful, never leaks errors. Only called
+    when the local engine returns handled:false.
+  * Premium: personalized greeting/header chip by roll number, voice replies (speechSynthesis) + optional mic (webkitSpeechRecognition),
+    EN/TE/HI language toggle, quick-action chips, time-aware greeting.
+- Verified by testing agent (iteration_7.json): backend 7/7; frontend 21/22 -> fixed findRooms over-eager matching (stopwords +
+  min-length + min-score gate) so open-ended questions reach graceful fallback; self-verified. Mobile 320/375/390/430 no overflow.
+- TO ENABLE GEMINI (optional, free): add a free Google AI Studio key to backend/.env GEMINI_API_KEY and restart backend.
