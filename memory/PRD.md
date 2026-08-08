@@ -63,3 +63,18 @@ trivial FastAPI scaffold (unchanged). All app logic is in the frontend.
   (data-testid='planning-cta-bar') below the map, so it never covers the floor plan.
 - Verified by testing agent (iteration_3.json): frontend 100% across 1920/1500x700/1366x640
   and mobile 320/375/390/430 — SVG contained, START button below map, no overflow, no regression.
+
+## Iteration 5 — Hierarchical location picker (2026-06-08)
+- Replaced ONLY the location search/selection interaction with a single cascading
+  mega-menu dialog: Block → Category → Location, all in one dialog.
+  New file: components/LocationPicker.jsx (portal to document.body to escape the
+  header backdrop-blur containing block). SearchBar.jsx rewritten as a trigger button
+  (same props/testIds → Navigator unchanged); both source & destination use it.
+- Data-driven from getSearchableRooms(): all 4 blocks, all floors; categories derived
+  per block from real item.category; locations sorted by FLOOR_ORDER and show floor label.
+  Kept top text search (flat results + Enter-to-select).
+- Desktop = 3 side-by-side hover columns; Mobile = drill-down (block→cat→loc) with back
+  buttons, single dialog, no page/overflow. Selected item's node id flows into existing A*.
+- Verified by testing agent (iteration_4.json): frontend 100%, no regression.
+- Note: category testids are the raw singular keys (picker-category-Laboratory, -Classroom,
+  -Faculty, -Administration, -Seminar Hall, -Washroom, -Facility, -Library).
