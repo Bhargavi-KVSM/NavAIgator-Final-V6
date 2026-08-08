@@ -1,0 +1,15 @@
+{
+  "short_name": "NavAIgator",
+  "name": "NavAIgator MRECW — Indoor Navigation",
+  "description": "Smart indoor navigation system for Malla Reddy Engineering College for Women — Block 2.",
+  "icons": [
+    { "src": "icon-192.png", "type": "image/png", "sizes": "192x192", "purpose": "any maskable" },
+    { "src": "icon-512.png", "type": "image/png", "sizes": "512x512", "purpose": "any maskable" }
+  ],
+  "start_url": ".",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#2563EB",
+  "background_color": "#F8FAFC"
+}

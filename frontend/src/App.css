@@ -1,0 +1,53 @@
+/* NavAIgator MRECW — global styles */
+.App {
+  font-family: "Figtree", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+/* Prevent app-wide center alignment */
+.App { text-align: left; }
+
+/* Custom scrollbar for panels */
+.slim-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+.slim-scroll::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 10px; }
+.slim-scroll::-webkit-scrollbar-track { background: transparent; }
+
+/* Animated route line */
+@keyframes drawPath {
+  from { stroke-dashoffset: var(--path-len, 2000); }
+  to   { stroke-dashoffset: 0; }
+}
+
+.nav-route {
+  stroke-dasharray: var(--path-len, 2000);
+  stroke-dashoffset: var(--path-len, 2000);
+  animation: drawPath 6.6s ease-out forwards;
+}
+
+.nav-route-glow {
+  stroke-dasharray: var(--path-len, 2000);
+  stroke-dashoffset: var(--path-len, 2000);
+  animation: drawPath 6.6s ease-out forwards;
+}
+
+@keyframes pulse-marker {
+  0%, 100% { r: 12; opacity: 0.9; }
+  50%      { r: 18; opacity: 0.3; }
+}
+.pulse-ring { animation: pulse-marker 1.6s ease-in-out infinite; transform-origin: center; }
+
+@keyframes floaty {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-4px); }
+}
+.floaty { animation: floaty 3s ease-in-out infinite; }
+
+/* Hero grid backdrop */
+.grid-backdrop {
+  background-image:
+    linear-gradient(to right, rgba(37,99,235,0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(37,99,235,0.06) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+/* Prevent selection while dragging */
+.no-select { user-select: none; -webkit-user-select: none; }
