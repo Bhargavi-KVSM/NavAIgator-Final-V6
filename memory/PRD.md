@@ -54,3 +54,12 @@ trivial FastAPI scaffold (unchanged). All app logic is in the frontend.
 - **Reload bug FIXED**: `public/sw.js` rewritten to network-first + SPA index.html fallback for navigations (cache bumped to `navaigator-v2`). Refreshing /navigate no longer yields blank/404/broken pages.
 - Preserved: floor maps, A* routing, corridor-only routing, staircase/lift logic, blocks, theme, mobile responsiveness (no overflow at 320/375/390/430), PWA.
 - Verified by testing agent (iteration_2.json): frontend 12/12, backend 5/5.
+
+## Iteration 4 — Map-fit bug fix (2026-06-08)
+- Fixed floor-plan clipping: FloorMap inner wrapper now sizes with CSS container-query units
+  (width: min(100cqw, calc(100cqh * VIEWBOX_W/VIEWBOX_H)); motion.div containerType:'size')
+  so the plan always fits both width AND height — no more top/bottom overshadowing.
+- Moved planning START NAVIGATION out of an absolute overlay into a dedicated bottom bar
+  (data-testid='planning-cta-bar') below the map, so it never covers the floor plan.
+- Verified by testing agent (iteration_3.json): frontend 100% across 1920/1500x700/1366x640
+  and mobile 320/375/390/430 — SVG contained, START button below map, no overflow, no regression.
