@@ -6,7 +6,7 @@ import {
   ArrowLeftRight, ChevronLeft, ChevronRight, Menu, X, Flag, Navigation,
   Play, Pause, RotateCcw, SkipBack, Volume2, VolumeX,
   ArrowUp, ArrowDown, ArrowLeft, ArrowRight, ChevronsRight, DoorOpen, ArrowUpRight,
-  Star, MessageSquare,
+  Star, MessageSquare, Gauge,
 } from "lucide-react";
 import Sidebar from "@/components/Sidebar";
 import FloorMap from "@/components/FloorMap";
@@ -20,7 +20,7 @@ const STEP_ICONS = {
   left: ArrowLeft, right: ArrowRight, arrow: ChevronsRight, cross: DoorOpen, stairs: ArrowUpRight,
 };
 
-const STEP_DWELL_MS = 3600; // slowed, understandable pace for progressive guidance
+const SPEED_DWELL = { fast: 2200, normal: 3600, slow: 5200 }; // guidance advance pace
 
 export default function Navigator() {
   const navigate = useNavigate();
@@ -42,6 +42,8 @@ export default function Navigator() {
   const [confirmRestart, setConfirmRestart] = useState(false);
   const [feedback, setFeedback] = useState({ open: false, rating: 0, message: "" });
   const playTimerRef = useRef(null);
+  const spokenRef = useRef(-1);
+  const [speed, setSpeed] = useState("normal");
 
   const graph = useMemo(() => buildGlobalGraph(), []);
 
@@ -150,6 +152,7 @@ export default function Navigator() {
   useEffect(() => {
     setStepIndex(0);
     setPlaying(false);
+    spokenRef.current = -1;
   }, [instructions]);
 
   // Progressive guidance driver — only runs in active navigation mode.
@@ -162,14 +165,18 @@ export default function Navigator() {
       setCurrentFloor(step.floor);
       setCurrentBlock(floorBlockOf(step.floor) || currentBlock);
     }
-    speak(step.text);
+    // Speak once per step (changing speed reschedules the timer without repeating audio).
+    if (spokenRef.current !== stepIndex) {
+      speak(step.text);
+      spokenRef.current = stepIndex;
+    }
     const isLast = stepIndex >= instructions.length - 1;
     playTimerRef.current = setTimeout(() => {
       if (isLast) { setPlaying(false); setNavMode("arrived"); }
       else setStepIndex((i) => Math.min(i + 1, instructions.length - 1));
-    }, STEP_DWELL_MS);
+    }, SPEED_DWELL[speed]);
     return () => { if (playTimerRef.current) clearTimeout(playTimerRef.current); };
-  }, [navMode, playing, stepIndex, instructions]);
+  }, [navMode, playing, stepIndex, instructions, speed]);
 
   useEffect(() => () => stopSpeaking(), []);
 
@@ -207,6 +214,7 @@ export default function Navigator() {
       document.activeElement.blur();
     }
     setStepIndex(0);
+    spokenRef.current = -1;
     setNavMode("active");
     setPlaying(true);
   };
@@ -234,6 +242,7 @@ export default function Navigator() {
     stopSpeaking();
     if (playTimerRef.current) clearTimeout(playTimerRef.current);
     setStepIndex(0);
+    spokenRef.current = -1;
     setNavMode("active");
     setPlaying(true);
   };
@@ -244,6 +253,7 @@ export default function Navigator() {
     if (playTimerRef.current) clearTimeout(playTimerRef.current);
     setNavMode("planning");
     setStepIndex(0);
+    spokenRef.current = -1;
   };
 
   const navigateAgain = () => {
@@ -251,6 +261,7 @@ export default function Navigator() {
     stopSpeaking();
     setNavMode("planning");
     setStepIndex(0);
+    spokenRef.current = -1;
     setStart(null);
     setEnd(null);
     setRoute(null);
@@ -375,6 +386,20 @@ export default function Navigator() {
                   <button data-testid="voice-toggle-btn" onClick={toggleMute} className={ctrlBtn} title={muted ? "Unmute voice" : "Mute voice"}>
                     {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
                   </button>
+                </div>
+              </div>
+              {/* Guidance speed control */}
+              <div className="mt-2 flex items-center justify-end gap-2">
+                <span className="text-[10px] font-semibold uppercase tracking-widest text-slate-400 flex items-center gap-1"><Gauge className="w-3.5 h-3.5" /> Speed</span>
+                <div className="inline-flex rounded-full border border-slate-200 bg-slate-50 p-0.5" data-testid="guidance-speed">
+                  {[["fast", "Fast"], ["normal", "Normal"], ["slow", "Slow"]].map(([k, lbl]) => (
+                    <button
+                      key={k}
+                      data-testid={`speed-${k}`}
+                      onClick={() => setSpeed(k)}
+                      className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors duration-150 ${speed === k ? "bg-blue-600 text-white" : "text-slate-600 hover:text-slate-900"}`}
+                    >{lbl}</button>
+                  ))}
                 </div>
               </div>
             </div>

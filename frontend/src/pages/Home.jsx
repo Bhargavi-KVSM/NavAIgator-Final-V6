@@ -123,16 +123,25 @@ function IndoorNavVisual() {
 export default function Home() {
   const nav = useNavigate();
   const [canInstall, setCanInstall] = useState(false);
+  const [installed, setInstalled] = useState(false);
   const deferredRef = useRef(null);
 
   useEffect(() => {
+    const standalone = () =>
+      (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
+      window.navigator.standalone === true;
+    setInstalled(standalone());
     const onBIP = (e) => { e.preventDefault(); deferredRef.current = e; setCanInstall(true); };
-    const onInstalled = () => { deferredRef.current = null; setCanInstall(false); toast.success("NavAIgator installed on your device"); };
+    const onInstalled = () => { deferredRef.current = null; setCanInstall(false); setInstalled(true); toast.success("NavAIgator installed on your device"); };
+    const mql = window.matchMedia ? window.matchMedia("(display-mode: standalone)") : null;
+    const onDisplayChange = (e) => setInstalled(e.matches);
     window.addEventListener("beforeinstallprompt", onBIP);
     window.addEventListener("appinstalled", onInstalled);
+    if (mql && mql.addEventListener) mql.addEventListener("change", onDisplayChange);
     return () => {
       window.removeEventListener("beforeinstallprompt", onBIP);
       window.removeEventListener("appinstalled", onInstalled);
+      if (mql && mql.removeEventListener) mql.removeEventListener("change", onDisplayChange);
     };
   }, []);
 
@@ -163,13 +172,15 @@ export default function Home() {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <button
-              data-testid="install-pwa-btn-header"
-              onClick={installApp}
-              className="hidden md:flex items-center gap-2 rounded-full border border-slate-200 bg-white text-slate-700 px-4 py-2.5 text-sm font-semibold hover:bg-slate-50 transition-colors duration-200"
-            >
-              <Download className="w-4 h-4" /> Install
-            </button>
+            {!installed && (
+              <button
+                data-testid="install-pwa-btn-header"
+                onClick={installApp}
+                className="hidden md:flex items-center gap-2 rounded-full border border-slate-200 bg-white text-slate-700 px-4 py-2.5 text-sm font-semibold hover:bg-slate-50 transition-colors duration-200"
+              >
+                <Download className="w-4 h-4" /> Install
+              </button>
+            )}
             <button
               data-testid="header-start-navigation-btn"
               onClick={() => nav("/navigate")}
@@ -211,13 +222,15 @@ export default function Home() {
                 <Navigation className="w-4 h-4" /> Start Navigation
                 <ArrowRight className="w-4 h-4 transition-transform duration-300 group-hover:translate-x-0.5" />
               </button>
-              <button
-                data-testid="install-pwa-btn"
-                onClick={installApp}
-                className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 px-6 py-3.5 text-sm font-semibold transition-colors duration-200"
-              >
-                <Download className="w-4 h-4" /> Install NavAIgator
-              </button>
+              {!installed && (
+                <button
+                  data-testid="install-pwa-btn"
+                  onClick={installApp}
+                  className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 px-6 py-3.5 text-sm font-semibold transition-colors duration-200"
+                >
+                  <Download className="w-4 h-4" /> Install NavAIgator
+                </button>
+              )}
             </div>
             <div className="mt-10 grid grid-cols-3 gap-6 max-w-md">
               {[
