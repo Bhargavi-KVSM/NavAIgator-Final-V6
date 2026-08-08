@@ -96,9 +96,17 @@ export default function FloorMap({ floor, graph, pathIds, startNode, endNode, fl
         key={floorId}
         initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.9 }}
         className="absolute inset-0 flex items-center justify-center"
-        style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${scale})`, transformOrigin: "center" }}
+        style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${scale})`, transformOrigin: "center", containerType: "size" }}
       >
-        <div className="relative" style={{ width: "min(100%, 1500px)", aspectRatio: `${VIEWBOX_W} / ${VIEWBOX_H}` }}>
+        <div
+          className="relative"
+          style={{
+            aspectRatio: `${VIEWBOX_W} / ${VIEWBOX_H}`,
+            width: `min(100cqw, calc(100cqh * ${VIEWBOX_W} / ${VIEWBOX_H}))`,
+            maxWidth: "100%",
+            maxHeight: "100%",
+          }}
+        >
           <img src={floor.image} alt={floor.label} draggable={false} className="w-full h-full object-contain pointer-events-none select-none" />
           <svg viewBox={`0 0 ${VIEWBOX_W} ${VIEWBOX_H}`} className="absolute inset-0 w-full h-full" style={{ "--path-len": pathLen }}>
             {/* Static dashed entry lines from room markers to their corridor door */}

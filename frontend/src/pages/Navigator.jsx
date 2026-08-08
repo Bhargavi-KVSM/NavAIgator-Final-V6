@@ -383,25 +383,23 @@ export default function Navigator() {
                 />
               </motion.div>
             </AnimatePresence>
-
-            {/* Planning CTA — START NAVIGATION */}
-            {navMode === "planning" && (
-              <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-2 w-[calc(100%-2rem)] max-w-md">
-                {planningHint && (
-                  <div className="px-3 py-1.5 rounded-full bg-white/95 border border-slate-200 shadow text-xs font-medium text-slate-600 text-center">
-                    {planningHint}
-                  </div>
-                )}
-                <button
-                  data-testid="start-navigation-btn"
-                  onClick={startNavigation}
-                  className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-blue-600 hover:bg-blue-700 text-white px-6 py-3.5 text-sm font-bold shadow-lg shadow-blue-500/30 transition-colors duration-200"
-                >
-                  <Navigation className="w-4 h-4" /> START NAVIGATION
-                </button>
-              </div>
-            )}
           </div>
+
+          {/* ================= BOTTOM ZONE — planning CTA ================= */}
+          {navMode === "planning" && (
+            <div className="relative z-20 border-t border-slate-200 bg-white px-4 py-3 md:px-6 md:py-3 flex flex-col sm:flex-row items-stretch sm:items-center gap-2" data-testid="planning-cta-bar">
+              {planningHint && (
+                <div className="text-xs font-medium text-slate-500 text-center sm:text-left flex-1">{planningHint}</div>
+              )}
+              <button
+                data-testid="start-navigation-btn"
+                onClick={startNavigation}
+                className="w-full sm:w-auto sm:min-w-[260px] inline-flex items-center justify-center gap-2 rounded-full bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 text-sm font-bold shadow-lg shadow-blue-500/25 transition-colors duration-200"
+              >
+                <Navigation className="w-4 h-4" /> START NAVIGATION
+              </button>
+            </div>
+          )}
 
           {/* ================= BOTTOM ZONE (summary) ================= */}
           {navMode !== "planning" && end && (

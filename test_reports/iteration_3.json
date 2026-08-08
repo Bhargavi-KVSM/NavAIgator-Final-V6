@@ -1,0 +1,29 @@
+{
+  "summary": "Frontend-only verification of the map-fit bug fix and START NAVIGATION relocation on /navigate. Measured bounding boxes for the floor-map container ([data-testid=floor-map-container]) vs its inner SVG at 7 viewports (1920x900, 1500x700, 1366x640, 320, 375, 390, 430) in planning mode and at 1500x700 in active mode. In every case the SVG top/bottom stayed within the map container bounds (no clipping) and the START NAVIGATION button lived inside a dedicated planning-cta-bar rendered strictly below the map (button.top > map.bottom on every viewport). Regression flow (library -> CAD Center) still enters the 3-zone active layout with guidance bar (Step 1 of 10, 'Start at Library, Ground Floor.', Repeat/Pause/Restart/Mute controls), fully visible map, and bottom-summary ('CAD Center', '61 m • 50 sec', 'Block 2 / Ground Floor'). Zoom in/out/reset all work and the map remains within its container after reset. No horizontal page overflow at any tested viewport. Mobile 320/375/390/430 look correct visually and by measurement.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "startNavigation() shows a soft toast 'Preparing your route… tap Start again in a moment.' when route is still computing. Consider disabling the START NAVIGATION button (or showing a spinner state) while loading/!route so users don't have to tap twice; this also removes ambiguity for automated tests."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "n/a (skipped by request)", "frontend": "100%"},
+  "test_credentials": "none (no auth on /navigate)",
+  "seed_data_creation": "none",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Map-fit fix verified across desktop short-and-wide viewports (1500x700, 1366x640) and mobile (320/375/390/430). Use [data-testid=floor-map-container] as the map wrapper, check its inner <svg> stays within its bounds. planning-cta-bar with data-testid=planning-cta-bar contains data-testid=start-navigation-btn. To reach active mode, after choosing start/dest wait ~2s for 'Route ready' toast before clicking START (button is not disabled while route computes - see review comment).",
+  "measurements_evidence": {
+    "1920x900_planning": "map top=140 bottom=807, svg top=141 bottom=806, startBtn top=844 (below map). scrollW==clientW==1920.",
+    "1500x700_planning": "map 140-607, svg 141-606, startBtn top=644 (below). No overflow.",
+    "1366x640_planning": "map 140-547, svg 141-546, startBtn top=584 (below). No overflow.",
+    "mobile_320_375_390_430_planning": "SVG fully inside map bounds; planning-cta-bar with START btn is a separate sibling below the map; scrollW==clientW at every size.",
+    "1500x700_active": "map 100-595, svg 101-594 (contained); guidance bar and bottom-summary render correctly; zoom in/out/reset leave map within container."
+  },
+  "rca of the issue": "n/a - fix verified working"
+}
