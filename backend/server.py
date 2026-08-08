@@ -3,7 +3,9 @@ from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
+import json
 import logging
+import urllib.request
 from pathlib import Path
 from pydantic import BaseModel, Field, ConfigDict
 from typing import List, Optional
@@ -51,6 +53,10 @@ class FeedbackCreate(BaseModel):
     message: str = ""
     route: Optional[str] = None
 
+class AssistantAsk(BaseModel):
+    question: str
+    lang: Optional[str] = "en"
+
 # Add your routes to the router instead of directly to app
 @api_router.get("/")
 async def root():
@@ -87,6 +93,40 @@ async def create_feedback(input: FeedbackCreate):
     doc['created_at'] = doc['created_at'].isoformat()
     _ = await db.feedback.insert_one(doc)
     return fb
+
+
+ASSISTANT_SYSTEM = (
+    "You are NavAIgator, the friendly indoor navigation assistant for Malla Reddy "
+    "Engineering College for Women (MRECW). Answer concisely (under 80 words), in a helpful, "
+    "professional tone. If asked to find a specific room, suggest using the search or block "
+    "cards inside the app. Do not invent room numbers or exam schedules."
+)
+
+@api_router.post("/assistant/ask")
+async def assistant_ask(payload: AssistantAsk):
+    """Optional Gemini fallback. Returns {answer:None} gracefully if unavailable."""
+    key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not key:
+        return {"answer": None, "source": "disabled"}
+    lang_note = "" if (payload.lang or "en") == "en" else f"\nReply in language code: {payload.lang}."
+    prompt = f"{ASSISTANT_SYSTEM}{lang_note}\n\nUser question: {payload.question}"
+    body = {
+        "contents": [{"parts": [{"text": prompt}]}],
+        "generationConfig": {"maxOutputTokens": 300, "temperature": 0.4},
+    }
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash-latest:generateContent?key={key}"
+    try:
+        req = urllib.request.Request(
+            url, data=json.dumps(body).encode("utf-8"),
+            headers={"Content-Type": "application/json"}, method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=12) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        text = data["candidates"][0]["content"]["parts"][0]["text"].strip()
+        return {"answer": text or None, "source": "gemini"}
+    except Exception as e:
+        logging.warning(f"Gemini fallback unavailable: {e}")
+        return {"answer": None, "source": "error"}
 
 # Include the router in the main app
 app.include_router(api_router)

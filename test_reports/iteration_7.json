@@ -1,0 +1,41 @@
+{
+  "summary": "Comprehensive testing of NavAIgator Hybrid AI Assistant (offline rule engine + Gemini fallback), Guided Speed control, Installed State install buttons, and mobile-overflow regression. Backend 7/7 pass; frontend 21/22 checks pass. Only issue: the local rule engine's room search (findRooms) matches short common substrings (e.g. 'in', 'is') and returns false-positive room matches for open-ended questions like 'why is indoor navigation useful in a college?', which prevents the intended Gemini fallback path from being exercised. The backend endpoint itself correctly returns {answer:null, source:'disabled'} and the app never crashes.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {
+        "flow": "Gemini fallback path (open-ended queries)",
+        "issue": "campusEngine.findRooms scores hay.includes(word) for any query token of length>1 (e.g. 'in', 'is'), so open-ended questions like 'why is indoor navigation useful in a college?' incorrectly return a room match ('Office is in Block 2...') instead of returning handled:false and hitting /api/assistant/ask. The graceful-fallback message ('I couldn't find that information...') is therefore rarely reached from the UI. Backend endpoint works and returns disabled/null as expected — no crash — but the spec's intended graceful branch is masked. Recommend: (a) require token length >= 3, and/or (b) require min total score threshold (e.g., >= 20), and/or (c) skip room search entirely when the query contains typical natural-language question words (why/what/how/is/are + no room hints).",
+        "affected_selectors": ["assistant-msg-bot"]
+      }
+    ],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_assistant.py",
+    "/app/test_reports/pytest/pytest_assistant.xml"
+  ],
+  "action_items": [
+    "Tighten findRooms scoring in /app/frontend/src/assistant/campusEngine.js to avoid false room matches on open-ended natural-language questions so the Gemini fallback (or graceful 'none' message) is actually reached."
+  ],
+  "critical_code_review_comments": [
+    "campusEngine.findRooms: score += 8 for any token >1 char included in hay is too lax — matches 'in','is','on','the' vs long room text. Bump min length to 3 and add a min-score gate.",
+    "Assistant.jsx: pushBot with res.text ignores actions when 'res' actually contains actions? Actually handled — good.",
+    "Backend server.py: /api/assistant/ask correctly wraps Gemini call in try/except and returns {answer:null, source:'error'} on failure — good defensive coding.",
+    "Consider adding data-testid='assistant-msg-user' (already implemented via template literal) and data-testid on the guidance speed container children (already present: speed-fast/normal/slow)."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_assistant.py (new)"
+  ],
+  "success_rate": {"backend": "100% (7/7)", "frontend": "~95% (21/22 checks)"},
+  "test_credentials": "n/a - no auth",
+  "seed_data_creation": "none",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Verified: roll-number parsing exactly matches spec (23RH1A6957->IoT/Block4/4th Year with Navigate action; 23RH1A0557->CSE/Block6 with no action + 'isn't part of the indoor map' note; 24RH5A6612->AIML/Block2/4th Year (Lateral Entry); 23RH1A9999->'couldn't identify'; normalizes '23 rh1a 6957'). Room search returns Lab 203 and Library with navigate actions; block info returns floors list; exam portal returns external action; help works; language switch localizes placeholder and chips (EN/TE/HI). Navigate action deep-links to /navigate?block=b4. Launcher visible on '/' and '/navigate', hidden on unknown routes. Install buttons render normally in non-standalone. Mobile overflow: none at 320/375/390/430; assistant panel is full-width bottom-sheet on mobile. Guided Speed: guidance-speed + speed-fast/normal/slow all render on active navigation, default Normal highlighted, clicking Fast/Slow changes highlight, no crash. Feedback endpoint regression OK. Only gap: Gemini graceful fallback branch in UI is masked by over-eager rule engine room search — see integration_issues.",
+  "rca_of_the_issue": "In /app/frontend/src/assistant/campusEngine.js findRooms(), the token loop `s.split(/\\s+/).forEach((w) => { if (w.length > 1 && hay.includes(w)) score += 8; })` awards 8 points for any 2+ character substring hit. Short filler tokens ('is','in','on','of','to') that appear inside room hay strings ('Office','Administration','Building', etc.) push open-ended natural-language queries above the score>0 filter, returning false-positive room results before the fallback branch. Mitigation: require w.length >= 3, filter English stopwords, add a min-score gate (e.g. total > 20), or add a natural-language question detector before findRooms."
+}
